@@ -384,7 +384,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         return _CollectionTile(
           title: name,
           subtitle: DurationFormatter.songsCount(collectionSongs.length),
-          coverSongId: collectionSongs.first.id,
+          coverArtworkUri: collectionSongs.first.albumArtUri,
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => _CollectionSongsScreen(
@@ -558,13 +558,13 @@ class _CollectionTile extends StatelessWidget {
   const _CollectionTile({
     required this.title,
     required this.subtitle,
-    required this.coverSongId,
+    required this.coverArtworkUri,
     required this.onTap,
   });
 
   final String title;
   final String subtitle;
-  final int coverSongId;
+  final String? coverArtworkUri;
   final VoidCallback onTap;
 
   @override
@@ -572,7 +572,7 @@ class _CollectionTile extends StatelessWidget {
     return ListTile(
       onTap: onTap,
       contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      leading: AlbumArt(songId: coverSongId, size: 56, radius: 10),
+      leading: AlbumArt(artworkUri: coverArtworkUri, size: 56, radius: 10),
       title: Text(
         title,
         maxLines: 1,

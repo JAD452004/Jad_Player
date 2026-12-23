@@ -40,7 +40,7 @@ class SongTile extends ConsumerWidget {
         ),
         child: Row(
           children: [
-            AlbumArt(songId: song.id, size: 48, radius: 8),
+            AlbumArt(artworkUri: song.albumArtUri, size: 48, radius: 8),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

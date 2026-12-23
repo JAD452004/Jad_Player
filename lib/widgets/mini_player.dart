@@ -47,7 +47,7 @@ class MiniPlayer extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               child: Row(
                 children: [
-                  AlbumArt(songId: song.id, size: 44, radius: 8),
+                  AlbumArt(artworkUri: song.albumArtUri, size: 44, radius: 8),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(

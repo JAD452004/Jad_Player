@@ -97,9 +97,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
-                BrandHeader(
+                const BrandHeader(
+                  showActions: false,
                   showSearchAction: false,
-                  onSettingsTap: () => _openTab(context, 3),
                 ),
                 const SizedBox(height: 20),
                 _HomeSearchField(
@@ -315,7 +315,7 @@ class _RecentSongCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AlbumArt(songId: song.id, size: 116, radius: 14),
+            AlbumArt(artworkUri: song.albumArtUri, size: 116, radius: 14),
             const SizedBox(height: 7),
             Text(
               song.displayTitle,

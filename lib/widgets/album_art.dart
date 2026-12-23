@@ -1,40 +1,74 @@
+import 'dart:collection';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
-import 'package:on_audio_query/on_audio_query.dart';
 
 import '../core/theme/app_colors.dart';
 
-/// Affiche la pochette d'un album via on_audio_query, avec fallback note.
+/// Affiche la pochette déjà chargée par la bibliothèque, sans refaire de
+/// requête native à chaque apparition d'une ligne dans la liste.
 class AlbumArt extends StatelessWidget {
-  final int? albumId;
-  final int? songId;
+  final String? artworkUri;
   final double size;
   final double radius;
 
   const AlbumArt({
     super.key,
-    this.albumId,
-    this.songId,
+    this.artworkUri,
     this.size = 48,
     this.radius = 8,
   });
 
+  static const _maxCachedArtworkBytes = 64;
+  static final LinkedHashMap<String, Uint8List> _artworkBytes =
+      LinkedHashMap<String, Uint8List>();
+
+  static Uint8List? _bytesFor(String uri) {
+    final cached = _artworkBytes.remove(uri);
+    if (cached != null) {
+      _artworkBytes[uri] = cached;
+      return cached;
+    }
+
+    try {
+      final data = Uri.parse(uri).data;
+      if (data == null) return null;
+      final bytes = data.contentAsBytes();
+      if (bytes.isEmpty) return null;
+      _artworkBytes[uri] = bytes;
+      if (_artworkBytes.length > _maxCachedArtworkBytes) {
+        _artworkBytes.remove(_artworkBytes.keys.first);
+      }
+      return bytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final uri = artworkUri;
+    final bytes = uri == null ? null : _bytesFor(uri);
+    final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final cacheSize = (size * devicePixelRatio).round();
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: SizedBox(
         width: size,
         height: size,
-        child: albumId == null && songId == null
+        child: bytes == null
             ? _fallback(context)
-            : QueryArtworkWidget(
-                id: songId ?? albumId!,
-                type: songId != null ? ArtworkType.AUDIO : ArtworkType.ALBUM,
-                artworkFit: BoxFit.cover,
-                artworkWidth: size,
-                artworkHeight: size,
-                nullArtworkWidget: _fallback(context),
-                artworkBorder: BorderRadius.circular(radius),
+            : Image.memory(
+                bytes,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                filterQuality: FilterQuality.medium,
+                gaplessPlayback: true,
+                cacheWidth: cacheSize,
+                cacheHeight: cacheSize,
+                errorBuilder: (_, __, ___) => _fallback(context),
               ),
       ),
     );
