@@ -101,6 +101,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final state = ref.watch(playerProvider);
     _syncRotation(state.isPlaying);
     final song = state.currentSong;
+    final isFavorite = ref.watch(
+      favoritesProvider.select(
+        (ids) => song != null && ids.contains(song.id),
+      ),
+    );
     final notifier = ref.read(playerProvider.notifier);
     final progress = state.duration.inMilliseconds > 0
         ? (state.position.inMilliseconds / state.duration.inMilliseconds)
@@ -238,12 +243,51 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                       ),
                     ),
                     const SizedBox(height: 18),
-                    Text(
-                      song.displayTitle,
-                      style: AppTextStyles.titleLarge,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    Row(
+                      children: [
+                        const SizedBox(width: 40),
+                        Expanded(
+                          child: Text(
+                            song.displayTitle,
+                            style: AppTextStyles.titleLarge,
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => ref
+                              .read(favoritesProvider.notifier)
+                              .toggle(song.id),
+                          tooltip: isFavorite
+                              ? 'Retirer des favoris'
+                              : 'Ajouter aux favoris',
+                          constraints: const BoxConstraints.tightFor(
+                            width: 40,
+                            height: 40,
+                          ),
+                          padding: EdgeInsets.zero,
+                          splashRadius: 20,
+                          icon: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 180),
+                            transitionBuilder: (child, animation) =>
+                                ScaleTransition(
+                              scale: animation,
+                              child: child,
+                            ),
+                            child: Icon(
+                              isFavorite
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              key: ValueKey(isFavorite),
+                              color: isFavorite
+                                  ? AppColors.accentRed
+                                  : context.appTextSecondary,
+                              size: 23,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 4),
                     Text(
