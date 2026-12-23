@@ -12,7 +12,9 @@ import '../../providers/library_provider.dart';
 import '../../providers/playlist_provider.dart';
 import '../../providers/sleep_timer_provider.dart';
 import '../../widgets/album_art.dart';
+import '../../widgets/audio_loading_indicator.dart';
 import '../../widgets/brand_header.dart';
+import '../../widgets/smooth_content_switcher.dart';
 import '../favorites/favorites_screen.dart';
 import '../history/history_screen.dart';
 import '../main_shell.dart';
@@ -81,10 +83,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final playlists = ref.watch(playlistsProvider);
     final favoriteCount = ref.watch(favoritesProvider).length;
 
-    return SafeArea(
-      bottom: false,
-      child: Stack(
-        children: [
+    return SmoothContentSwitcher(
+      child: libraryState.isLoading
+          ? const SafeArea(
+              key: ValueKey('home-audio-loading'),
+              bottom: false,
+              child: Center(child: AudioLoadingIndicator()),
+            )
+          : SafeArea(
+              key: ValueKey('home-content'),
+              bottom: false,
+              child: Stack(
+                children: [
           CustomScrollView(
             controller: _scrollController,
             slivers: [
@@ -220,8 +230,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 child: const Icon(Icons.keyboard_arrow_up_rounded),
               ),
             ),
-        ],
-      ),
+                ],
+              ),
+            ),
     );
   }
 

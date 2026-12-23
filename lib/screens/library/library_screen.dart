@@ -9,6 +9,8 @@ import '../../models/song.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/playlist_provider.dart';
 import '../../widgets/album_art.dart';
+import '../../widgets/audio_loading_indicator.dart';
+import '../../widgets/smooth_content_switcher.dart';
 import '../../widgets/song_tile.dart';
 import '../player/player_screen.dart';
 
@@ -185,17 +187,24 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: state.when(
-                      loading: () => const Center(
-                        child: CircularProgressIndicator(
-                          color: AppColors.primary,
+                    child: SmoothContentSwitcher(
+                      child: state.when(
+                        loading: () => const KeyedSubtree(
+                          key: ValueKey('library-audio-loading'),
+                          child: Center(child: AudioLoadingIndicator()),
+                        ),
+                        error: (error, _) => KeyedSubtree(
+                          key: const ValueKey('library-error'),
+                          child: _ErrorView(
+                            message: error.toString(),
+                            onRetry: () => ref.invalidate(libraryProvider),
+                          ),
+                        ),
+                        data: (data) => KeyedSubtree(
+                          key: const ValueKey('library-content'),
+                          child: _buildBody(context, ref, data),
                         ),
                       ),
-                      error: (error, _) => _ErrorView(
-                        message: error.toString(),
-                        onRetry: () => ref.invalidate(libraryProvider),
-                      ),
-                      data: (data) => _buildBody(context, ref, data),
                     ),
                   ),
                   if (_showScrollToTop)

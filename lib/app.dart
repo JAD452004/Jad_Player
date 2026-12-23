@@ -8,6 +8,9 @@ import 'providers/background_image_provider.dart';
 import 'providers/theme_mode_provider.dart';
 import 'screens/splash/splash_screen.dart';
 
+const _themeTransitionDuration = Duration(milliseconds: 1500);
+const _themeTransitionCurve = Curves.easeInOutCubic;
+
 class JadPlayerApp extends ConsumerWidget {
   const JadPlayerApp({super.key});
 
@@ -26,6 +29,8 @@ class JadPlayerApp extends ConsumerWidget {
       theme: lightTheme,
       darkTheme: darkTheme,
       themeMode: themeMode,
+      themeAnimationDuration: _themeTransitionDuration,
+      themeAnimationCurve: _themeTransitionCurve,
       home: const SplashScreen(),
       builder: (context, child) {
         if (!hasBackgroundImage) return child ?? const SizedBox.shrink();
@@ -41,7 +46,11 @@ class JadPlayerApp extends ConsumerWidget {
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
-            ColoredBox(color: scrimColor),
+            AnimatedContainer(
+              duration: _themeTransitionDuration,
+              curve: _themeTransitionCurve,
+              color: scrimColor,
+            ),
             child ?? const SizedBox.shrink(),
           ],
         );
