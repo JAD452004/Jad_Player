@@ -62,4 +62,10 @@ class HistoryNotifier extends StateNotifier<List<HistoryEntry>> {
     state = [];
     await _persist();
   }
+
+  Future<void> removeSong(int songId) async {
+    await _loaded;
+    state = state.where((entry) => entry.songId != songId).toList();
+    await _persist();
+  }
 }

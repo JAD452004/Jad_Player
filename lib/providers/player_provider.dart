@@ -92,6 +92,20 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
     state = state.copyWith(volume: volume);
   }
 
+  Future<void> clearPlaybackForDeletedSong(int songId) async {
+    if (state.currentSong?.id != songId) return;
+    await _service.stop();
+    if (!mounted) return;
+    state = state.copyWith(
+      queue: const [],
+      currentIndex: -1,
+      isPlaying: false,
+      isLoading: false,
+      position: Duration.zero,
+      duration: Duration.zero,
+    );
+  }
+
   Future<void> toggleShuffle() async {
     final enabled = !state.shuffleEnabled;
     await _service.setShuffle(enabled);

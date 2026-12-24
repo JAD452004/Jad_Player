@@ -1,9 +1,19 @@
+import 'package:flutter/services.dart';
 import 'package:on_audio_query/on_audio_query.dart';
 
 import '../models/song.dart';
 
 class LibraryService {
   final OnAudioQuery _query = OnAudioQuery();
+  static const _deleteChannel = MethodChannel('com.jad.player/library');
+
+  Future<bool> deleteSong(int songId) async {
+    final deleted = await _deleteChannel.invokeMethod<bool>(
+      'deleteSong',
+      {'songId': songId},
+    );
+    return deleted ?? false;
+  }
 
   Future<List<Song>> scanSongs() async {
     final raw = await _query.querySongs(

@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/duration_formatter.dart';
 import '../../models/song.dart';
+import '../../providers/favorites_provider.dart';
+import '../../providers/history_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/playlist_provider.dart';
+import '../../providers/player_provider.dart';
 import '../../widgets/album_art.dart';
 import '../../widgets/audio_loading_indicator.dart';
 import '../../widgets/smooth_content_switcher.dart';
@@ -104,7 +108,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                   tooltip: _showSearch ? 'Fermer la recherche' : 'Rechercher',
                 ),
                 PopupMenuButton<LibrarySort>(
-                  icon: Icon(Icons.more_vert, color: context.appTextPrimary),
+                  icon: Icon(Icons.sort_rounded, color: context.appTextPrimary),
                   color: context.appSurface,
                   onSelected: (sort) {
                     ref.read(librarySortProvider.notifier).state = sort;
@@ -138,7 +142,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                       item(LibrarySort.title, 'Titre'),
                       item(LibrarySort.artist, 'Artiste'),
                       item(LibrarySort.album, 'Album'),
-                      item(LibrarySort.dateAdded, 'Date d’ajout'),
+                      item(LibrarySort.dateAddedNewest, 'Plus récentes'),
+                      item(LibrarySort.dateAddedOldest, 'Plus anciennes'),
                     ];
                   },
                 ),
@@ -254,6 +259,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     if (data is LibraryLoaded) {
       final songs = ref.watch(filteredSongsProvider);
       final query = ref.watch(librarySearchQueryProvider).trim();
+      final currentSort = ref.watch(librarySortProvider);
 
       if (data.songs.isEmpty) {
         return Center(
@@ -316,6 +322,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                         (song) => song.displayAlbum,
                         'album',
                         _tabScrollControllers[1],
+                        currentSort,
                       ),
                       _buildCollectionList(
                         context,
@@ -323,6 +330,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                         (song) => song.displayArtist,
                         'artiste',
                         _tabScrollControllers[2],
+                        currentSort,
                       ),
                       _buildCollectionList(
                         context,
@@ -330,6 +338,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                         (song) => song.folderName ?? 'Dossier inconnu',
                         'dossier',
                         _tabScrollControllers[3],
+                        currentSort,
                       ),
                     ],
                   ),
@@ -366,6 +375,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     String Function(Song) nameForSong,
     String collectionType,
     ScrollController controller,
+    LibrarySort currentSort,
   ) {
     final groups = <String, List<Song>>{};
     for (final song in songs) {
@@ -380,8 +390,30 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       );
     }
 
-    final names = groups.keys.toList()
-      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final names = groups.keys.toList();
+    if (currentSort == LibrarySort.dateAddedOldest ||
+        currentSort == LibrarySort.dateAddedNewest) {
+      final datesByName = <String, int>{};
+      for (final entry in groups.entries) {
+        final dates = entry.value.map((song) => song.dateAdded ?? 0);
+        datesByName[entry.key] = dates.reduce(
+          (first, second) => currentSort == LibrarySort.dateAddedNewest
+              ? (first > second ? first : second)
+              : (first < second ? first : second),
+        );
+      }
+      names.sort((a, b) {
+        final aDate = datesByName[a]!;
+        final bDate = datesByName[b]!;
+        final dateComparison = currentSort == LibrarySort.dateAddedOldest
+            ? aDate.compareTo(bDate)
+            : bDate.compareTo(aDate);
+        if (dateComparison != 0) return dateComparison;
+        return a.toLowerCase().compareTo(b.toLowerCase());
+      });
+    } else {
+      names.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    }
     return ListView.separated(
       controller: controller,
       itemCount: names.length,
@@ -510,6 +542,26 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                       _createPlaylistAndAddSong(parentContext, parentRef, song);
                     },
                   ),
+                  const Divider(height: 1),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(
+                      Icons.delete_forever_outlined,
+                      color: AppColors.error,
+                    ),
+                    title: const Text(
+                      'Supprimer définitivement',
+                      style: TextStyle(color: AppColors.error),
+                    ),
+                    subtitle: Text(
+                      'Retirer le fichier de cet appareil',
+                      style: context.appBodySmall,
+                    ),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _confirmDeleteSong(parentContext, parentRef, song);
+                    },
+                  ),
                 ],
               ),
             );
@@ -517,6 +569,78 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         ),
       ),
     );
+  }
+
+  Future<void> _confirmDeleteSong(
+    BuildContext context,
+    WidgetRef ref,
+    Song song,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Supprimer définitivement ?'),
+        content: Text(
+          '« ${song.displayTitle} » sera supprimée de la bibliothèque et de cet appareil.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Annuler'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(
+              'Supprimer',
+              style: TextStyle(color: AppColors.error),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      final deleted =
+          await ref.read(libraryServiceProvider).deleteSong(song.id);
+      if (!context.mounted) return;
+      if (!deleted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Suppression annulée ou impossible.')),
+        );
+        return;
+      }
+
+      await ref
+          .read(playerProvider.notifier)
+          .clearPlaybackForDeletedSong(song.id);
+      if (ref.read(favoritesProvider).contains(song.id)) {
+        await ref.read(favoritesProvider.notifier).toggle(song.id);
+      }
+      final playlists = ref.read(playlistsProvider).toList();
+      for (final playlist in playlists) {
+        if (playlist.songIds.contains(song.id)) {
+          await ref
+              .read(playlistsProvider.notifier)
+              .removeSong(playlist.id, song.id);
+        }
+      }
+      await ref.read(historyProvider.notifier).removeSong(song.id);
+      ref.invalidate(libraryProvider);
+
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Chanson supprimée de l’appareil.')),
+        );
+      }
+    } on PlatformException {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Impossible de supprimer ce fichier audio.'),
+        ),
+      );
+    }
   }
 
   Future<void> _createPlaylistAndAddSong(
@@ -594,7 +718,7 @@ class _CollectionTile extends StatelessWidget {
   }
 }
 
-class _CollectionSongsScreen extends ConsumerWidget {
+class _CollectionSongsScreen extends ConsumerStatefulWidget {
   const _CollectionSongsScreen({
     required this.title,
     required this.songs,
@@ -606,16 +730,67 @@ class _CollectionSongsScreen extends ConsumerWidget {
   final String collectionType;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CollectionSongsScreen> createState() =>
+      _CollectionSongsScreenState();
+}
+
+class _CollectionSongsScreenState
+    extends ConsumerState<_CollectionSongsScreen> {
+  LibrarySort _sort = LibrarySort.dateAddedOldest;
+
+  @override
+  Widget build(BuildContext context) {
+    final songs = sortSongs(widget.songs, _sort);
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        title: Text(widget.title),
+        actions: [
+          PopupMenuButton<LibrarySort>(
+            tooltip: 'Trier les chansons',
+            icon: const Icon(Icons.sort_rounded),
+            onSelected: (sort) => setState(() => _sort = sort),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: LibrarySort.dateAddedOldest,
+                child: Row(
+                  children: [
+                    Icon(
+                      _sort == LibrarySort.dateAddedOldest
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_off,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    const Text('Ancien → récent'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: LibrarySort.dateAddedNewest,
+                child: Row(
+                  children: [
+                    Icon(
+                      _sort == LibrarySort.dateAddedNewest
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_off,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    const Text('Récent → ancien'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(
-              '$collectionType · ${DurationFormatter.songsCount(songs.length)}',
+              '${widget.collectionType} · ${DurationFormatter.songsCount(songs.length)}',
               style: context.appBodySmall,
             ),
           ),

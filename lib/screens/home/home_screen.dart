@@ -91,7 +91,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: Center(child: AudioLoadingIndicator()),
             )
           : SafeArea(
-              key: ValueKey('home-content'),
+              key: const ValueKey('home-content'),
               bottom: false,
               child: Stack(
                 children: [

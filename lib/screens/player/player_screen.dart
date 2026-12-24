@@ -68,7 +68,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     super.initState();
     _rotationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3600),
+      duration: const Duration(milliseconds: 1800),
     )..addStatusListener((status) {
         if (status == AnimationStatus.completed && _isPlaying) {
           _rotationController.repeat();
@@ -565,31 +565,43 @@ class _VinylDisc extends StatelessWidget {
     return SizedBox(
       width: 246,
       height: 246,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          RepaintBoundary(
-            child: CustomPaint(
-              painter: _VinylGroovesPainter(
-                surface: context.appSurfaceElevated,
-                background: context.appBackground,
-                foreground: context.appTextPrimary,
-              ),
-            ),
-          ),
-          AnimatedBuilder(
-            animation: spinAnimation,
-            builder: (context, _) => RepaintBoundary(
-              child: CustomPaint(
-                painter: _VinylSheenPainter(
-                  foreground: context.appTextPrimary,
-                  rotation: spinAnimation.value,
+      child: AnimatedBuilder(
+        animation: spinAnimation,
+        builder: (context, _) {
+          final angle = spinAnimation.value * math.pi * 2;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Transform.rotate(
+                angle: angle,
+                child: RepaintBoundary(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _VinylGroovesPainter(
+                            surface: context.appSurfaceElevated,
+                            background: context.appBackground,
+                            foreground: context.appTextPrimary,
+                          ),
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _VinylSheenPainter(
+                            foreground: context.appTextPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ),
-          Center(child: RepaintBoundary(child: centerArtwork)),
-        ],
+              Center(child: RepaintBoundary(child: centerArtwork)),
+            ],
+          );
+        },
       ),
     );
   }
@@ -703,11 +715,9 @@ class _VinylGroovesPainter extends CustomPainter {
 class _VinylSheenPainter extends CustomPainter {
   const _VinylSheenPainter({
     required this.foreground,
-    required this.rotation,
   });
 
   final Color foreground;
-  final double rotation;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -727,15 +737,25 @@ class _VinylSheenPainter extends CustomPainter {
             Colors.transparent,
           ],
           stops: const [0, 0.18, 0.36, 0.68, 1],
-          transform: GradientRotation(rotation * 2 * math.pi),
         ).createShader(diskRect),
+    );
+
+    canvas.drawArc(
+      diskRect.deflate(7),
+      -math.pi / 2,
+      math.pi / 5,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..strokeCap = StrokeCap.round
+        ..color = AppColors.primary.withValues(alpha: 0.72),
     );
   }
 
   @override
   bool shouldRepaint(covariant _VinylSheenPainter oldDelegate) =>
-      oldDelegate.foreground != foreground ||
-      oldDelegate.rotation != rotation;
+      oldDelegate.foreground != foreground;
 }
 
 class _TonearmWidget extends StatelessWidget {

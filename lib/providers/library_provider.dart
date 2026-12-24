@@ -49,13 +49,57 @@ final libraryProvider = FutureProvider<LibraryState>((ref) async {
   }
 });
 
-enum LibrarySort { title, artist, album, dateAdded }
+enum LibrarySort { title, artist, album, dateAddedNewest, dateAddedOldest }
 
 final librarySortProvider = StateProvider<LibrarySort>(
   (ref) => LibrarySort.title,
 );
 
 final librarySearchQueryProvider = StateProvider<String>((ref) => '');
+
+int compareSongsBySort(Song a, Song b, LibrarySort sort) {
+  switch (sort) {
+    case LibrarySort.title:
+      return a.displayTitle.toLowerCase().compareTo(
+            b.displayTitle.toLowerCase(),
+          );
+    case LibrarySort.artist:
+      final artistCompare = a.displayArtist.toLowerCase().compareTo(
+            b.displayArtist.toLowerCase(),
+          );
+      return artistCompare != 0
+          ? artistCompare
+          : a.displayTitle.toLowerCase().compareTo(
+              b.displayTitle.toLowerCase(),
+            );
+    case LibrarySort.album:
+      final albumCompare = a.displayAlbum.toLowerCase().compareTo(
+            b.displayAlbum.toLowerCase(),
+          );
+      return albumCompare != 0
+          ? albumCompare
+          : a.displayTitle.toLowerCase().compareTo(
+              b.displayTitle.toLowerCase(),
+            );
+    case LibrarySort.dateAddedNewest:
+      final dateCompare = (b.dateAdded ?? 0).compareTo(a.dateAdded ?? 0);
+      return dateCompare != 0
+          ? dateCompare
+          : a.displayTitle.toLowerCase().compareTo(
+              b.displayTitle.toLowerCase(),
+            );
+    case LibrarySort.dateAddedOldest:
+      final dateCompare = (a.dateAdded ?? 0).compareTo(b.dateAdded ?? 0);
+      return dateCompare != 0
+          ? dateCompare
+          : a.displayTitle.toLowerCase().compareTo(
+              b.displayTitle.toLowerCase(),
+            );
+  }
+}
+
+List<Song> sortSongs(List<Song> songs, LibrarySort sort) =>
+    List<Song>.of(songs)..sort((a, b) => compareSongsBySort(a, b, sort));
 
 final filteredSongsProvider = Provider<List<Song>>((ref) {
   final state = ref.watch(libraryProvider).valueOrNull;
@@ -75,35 +119,5 @@ final filteredSongsProvider = Provider<List<Song>>((ref) {
     }).toList();
   }
 
-  int compare(Song a, Song b) {
-    switch (sort) {
-      case LibrarySort.title:
-        return a.displayTitle.toLowerCase().compareTo(
-          b.displayTitle.toLowerCase(),
-        );
-      case LibrarySort.artist:
-        final artistCompare = a.displayArtist.toLowerCase().compareTo(
-          b.displayArtist.toLowerCase(),
-        );
-        return artistCompare != 0
-            ? artistCompare
-            : a.displayTitle.toLowerCase().compareTo(
-                b.displayTitle.toLowerCase(),
-              );
-      case LibrarySort.album:
-        final albumCompare = a.displayAlbum.toLowerCase().compareTo(
-          b.displayAlbum.toLowerCase(),
-        );
-        return albumCompare != 0
-            ? albumCompare
-            : a.displayTitle.toLowerCase().compareTo(
-                b.displayTitle.toLowerCase(),
-              );
-      case LibrarySort.dateAdded:
-        return (b.dateAdded ?? 0).compareTo(a.dateAdded ?? 0);
-    }
-  }
-
-  songs.sort(compare);
-  return songs;
+  return sortSongs(songs, sort);
 });

@@ -17,16 +17,18 @@ subprojects {
 }
 subprojects {
     project.afterEvaluate {
+        if (project.name != "on_audio_query_android") return@afterEvaluate
+
         val androidExtension = project.extensions.findByName("android")
             ?: return@afterEvaluate
         val compileSdkSetter = androidExtension.javaClass.methods.firstOrNull {
-            it.name in setOf("setCompileSdk", "setCompileSdkVersion") &&
-                it.parameterCount == 1
-        }
-        compileSdkSetter?.invoke(androidExtension, 36)
+            it.name == "setCompileSdkVersion" &&
+                it.parameterTypes.singleOrNull() == Int::class.javaPrimitiveType
+        } ?: error("Impossible de définir compileSdk pour on_audio_query_android.")
+
+        compileSdkSetter.invoke(androidExtension, 36)
     }
 }
-
 subprojects {
     project.evaluationDependsOn(":app")
 }

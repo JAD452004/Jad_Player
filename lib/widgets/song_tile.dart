@@ -6,6 +6,7 @@ import '../core/theme/app_text_styles.dart';
 import '../core/utils/duration_formatter.dart';
 import '../models/song.dart';
 import '../providers/favorites_provider.dart';
+import '../providers/player_provider.dart';
 import 'album_art.dart';
 
 class SongTile extends ConsumerWidget {
@@ -25,6 +26,12 @@ class SongTile extends ConsumerWidget {
     final isFavorite = ref.watch(
       favoritesProvider.select((ids) => ids.contains(song.id)),
     );
+    final playback = ref.watch(
+      playerProvider.select(
+        (state) => (state.currentSong?.id, state.isPlaying),
+      ),
+    );
+    final isCurrentSong = playback.$1 == song.id;
 
     return InkWell(
       onTap: onTap,
@@ -47,11 +54,29 @@ class SongTile extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    song.displayTitle,
-                    style: AppTextStyles.titleMedium,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          song.displayTitle,
+                          style: AppTextStyles.titleMedium.copyWith(
+                            color: isCurrentSong ? AppColors.primary : null,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (isCurrentSong) ...[
+                        const SizedBox(width: 6),
+                        Icon(
+                          playback.$2
+                              ? Icons.graphic_eq_rounded
+                              : Icons.pause_circle_outline_rounded,
+                          color: AppColors.primary,
+                          size: 18,
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 2),
                   Text(
